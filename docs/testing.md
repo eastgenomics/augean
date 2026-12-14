@@ -238,7 +238,7 @@ Three jobs run on every push and PR to `main` (`.github/workflows/pytest.yml`):
 |---|---|---|
 | `test` | push / PR | Installs from `requirements-dev.txt`, runs full pytest suite with coverage |
 | `security` | push / PR | Runs `bandit -r augean/ -ll` (SAST) and `pip-audit` (CVE scan); both gate on zero findings |
-| `release-artefacts` | push to `main` only | Generates `requirements-hashed.txt` and `sbom.json` (CycloneDX SBOM); uploads as workflow artefact `release-artefacts-<sha>` with 90-day retention |
+| `release-artefacts` | push to `main` only | Runs `scripts/generate_release_artefacts.sh`: adds hashes to `requirements.txt` (same pins; fails if any pin differs) to give `requirements-hashed.txt`, and generates `sbom.json` (CycloneDX SBOM of the production install, built from the hashed file); uploads as workflow artefact `release-artefacts-<sha>` with 90-day retention |
 
 All three jobs install from the committed lockfiles (`requirements-dev.txt`) rather than resolving from version ranges, ensuring reproducible builds.
 
