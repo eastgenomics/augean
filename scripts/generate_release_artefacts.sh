@@ -39,6 +39,9 @@ echo "Generating SBOM of the production install..."
 prod_venv="$(mktemp -d)"
 trap 'rm -rf "$prod_venv"' EXIT
 python -m venv "$prod_venv"
+# Match the documented production install (README: "pip install --upgrade pip" first), so the
+# SBOM records the pip a deployment gets rather than the one bundled with the venv.
+"$prod_venv/bin/python" -m pip install --quiet --upgrade pip
 "$prod_venv/bin/python" -m pip install --quiet --require-hashes --no-deps -r requirements-hashed.txt
 "$prod_venv/bin/python" -m pip install --quiet --no-deps .
 cyclonedx-py environment --output-format json --output-file sbom.json "$prod_venv/bin/python"
