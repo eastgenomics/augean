@@ -79,7 +79,7 @@ jobs:
 
       - name: Generate SBOM
         run: |
-          cyclonedx-py environment --output-format json --outfile sbom.json
+          cyclonedx-py environment --output-format json --output-file sbom.json
 
       - name: Upload release artefacts
         uses: actions/upload-artifact@v4

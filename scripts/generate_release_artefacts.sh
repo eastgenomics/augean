@@ -20,7 +20,7 @@ pip-compile pyproject.toml --no-strip-extras --generate-hashes --output-file req
 echo "  -> requirements-hashed.txt"
 
 echo "Generating SBOM..."
-cyclonedx-py environment --output-format json --outfile sbom.json
+cyclonedx-py environment --output-format json --output-file sbom.json
 echo "  -> sbom.json"
 
 echo ""

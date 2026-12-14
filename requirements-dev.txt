@@ -104,7 +104,7 @@ pip-requirements-parser==32.0.1
     # via
     #   cyclonedx-bom
     #   pip-audit
-pip-tools==7.5.3
+pip-tools==7.7.0
     # via augean (pyproject.toml)
 platformdirs==4.9.6
     # via pip-audit
