@@ -631,6 +631,114 @@ class TestExtractTabularOptionalColumns:
         assert (df["allele_origin"] == "somatic").all()
 
 
+class TestExtractTabularBlankRows:
+    """Rows below the table that are empty in the extracted columns.
+
+    pandas trims trailing rows only when they are empty in every column, so rows
+    holding something in an unmapped column used to come through as variants.
+    """
+
+    _CONFIG = {
+        "extraction_type": "tabular",
+        "columns": [
+            {"source": "CHROM", "db_column": "chromosome", "transform": "to_string"},
+            {"source": "POS",   "db_column": "start"},
+            {"source": "HGVSc", "db_column": "hgvsc"},
+        ],
+        "generated_columns": [],
+    }
+
+    def _write(self, tmp_path, rows, n_padding=0, padding_value=" "):
+        """Write header + rows, then n_padding rows with a value only in column D."""
+        import openpyxl
+        wb = openpyxl.Workbook()
+        ws = wb.active
+        ws.title = "included"
+        ws.append(["CHROM", "POS", "HGVSc", "Unmapped"])
+        for row in rows:
+            ws.append(row)
+        first = len(rows) + 2
+        for r in range(first, first + n_padding):
+            ws.cell(row=r, column=4, value=padding_value)
+        path = tmp_path / "blank_rows.xlsx"
+        wb.save(path)
+        return openpyxl.load_workbook(path), path
+
+    def test_trailing_rows_with_value_in_unmapped_column_dropped(self, tmp_path):
+        wb, path = self._write(
+            tmp_path, [["1", 100, "c.1A>T"], ["X", 200, "c.2G>C"]], n_padding=114
+        )
+        df = extract_tabular(wb, "included", self._CONFIG, path)
+        assert len(df) == 2
+        assert list(df["hgvsc"]) == ["c.1A>T", "c.2G>C"]
+
+    def test_whitespace_only_in_mapped_column_counts_as_blank(self, tmp_path):
+        wb, path = self._write(tmp_path, [["1", 100, "c.1A>T"], ["  ", None, " "]], n_padding=3)
+        df = extract_tabular(wb, "included", self._CONFIG, path)
+        assert len(df) == 1
+
+    def test_blank_row_between_data_rows_dropped(self, tmp_path):
+        wb, path = self._write(
+            tmp_path, [["1", 100, "c.1A>T"], [None, None, None, "x"], ["2", 300, "c.3C>G"]]
+        )
+        df = extract_tabular(wb, "included", self._CONFIG, path)
+        assert list(df["start"]) == [100, 300]
+
+    def test_row_with_any_extracted_value_is_kept(self, tmp_path):
+        """A note typed in an extracted column is not silently discarded."""
+        wb, path = self._write(
+            tmp_path, [["1", 100, "c.1A>T"], [None, None, "see report"]], n_padding=5
+        )
+        df = extract_tabular(wb, "included", self._CONFIG, path)
+        assert len(df) == 2
+        assert df["hgvsc"].iloc[1] == "see report"
+        assert pd.isna(df["chromosome"].iloc[1])
+
+    def test_dropped_rows_logged(self, tmp_path, caplog):
+        wb, path = self._write(tmp_path, [["1", 100, "c.1A>T"]], n_padding=4)
+        with caplog.at_level("INFO", logger="augean.parser"):
+            extract_tabular(wb, "included", self._CONFIG, path)
+        assert "dropped 4 blank row(s)" in caplog.text
+
+    def test_to_string_keeps_whole_numbers_without_decimal(self, tmp_path):
+        """A numeric-only CHROM column with blank rows is not read back as 5.0, 17.0."""
+        wb, path = self._write(tmp_path, [[5, 100, "c.1A>T"], [17, 200, "c.2G>C"]], n_padding=10)
+        df = extract_tabular(wb, "included", self._CONFIG, path)
+        assert list(df["chromosome"]) == ["5", "17"]
+
+    def test_to_string_keeps_missing_value_missing(self, tmp_path):
+        """A blank CHROM stays missing rather than becoming the text 'nan'."""
+        wb, path = self._write(tmp_path, [["1", 100, "c.1A>T"], [None, 200, "c.2G>C"]])
+        df = extract_tabular(wb, "included", self._CONFIG, path)
+        assert df["chromosome"].iloc[0] == "1"
+        assert pd.isna(df["chromosome"].iloc[1])
+
+    def test_haemonc_fixture_with_padding_parses_same_rows(
+        self, tmp_path, haemonc_path, haemonc_config
+    ):
+        """Padding the real fixture's included sheet changes nothing in the parsed output."""
+        import openpyxl
+        baseline = parse_workbook(openpyxl.load_workbook(haemonc_path), haemonc_config, haemonc_path)
+
+        wb = openpyxl.load_workbook(haemonc_path)
+        ws = wb["included"]
+        last = max(c.row for c in ws["A"] if c.value is not None)
+        for r in range(last + 1, last + 115):
+            ws.cell(row=r, column=ws.max_column, value=" ")
+        padded_path = tmp_path / haemonc_path.name
+        wb.save(padded_path)
+        padded = parse_workbook(openpyxl.load_workbook(padded_path), haemonc_config, padded_path)
+
+        assert len(padded) == len(baseline)
+        cols = ["chromosome", "start", "hgvsc", "variant_category"]
+        # dtype is not compared: pandas reads POS as float when the sheet has blank
+        # rows, and the value is inserted into an integer column either way.
+        pd.testing.assert_frame_equal(
+            padded[cols].reset_index(drop=True), baseline[cols].reset_index(drop=True),
+            check_dtype=False,
+        )
+
+
 # ---------------------------------------------------------------------------
 # Smoke test: pindel sheet exists in test workbook
 # ---------------------------------------------------------------------------

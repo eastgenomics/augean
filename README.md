@@ -237,7 +237,7 @@ Run the full test suite:
 pytest
 ```
 
-166 unit/integration tests across 7 modules (166 passing, 1 conditionally skipped), plus acceptance tests with a live database. For a detailed breakdown see [`docs/testing.md`](docs/testing.md).
+175 unit/integration tests across 7 modules (174 passing, 1 conditionally skipped), plus acceptance tests with a live database. For a detailed breakdown see [`docs/testing.md`](docs/testing.md).
 
 Unit and integration tests run in parallel automatically via `pytest-xdist` (`-n auto` configured in `pyproject.toml`). Wall-clock time ~30s.
 
@@ -248,7 +248,7 @@ Unit and integration tests run in parallel automatically via `pytest-xdist` (`-n
 | `test_config.py` | 22 | 97% | Config loading, fingerprint rule types, format auto-detection against real workbooks, v0/v1 fingerprint detection |
 | `test_db.py` | 16 | 97% | SQLAlchemy insert/status/migrate operations |
 | `test_loader.py` | 6 | 100% | Workbook opening, format identification |
-| `test_parser.py` | 44 | 94% | All extraction types, optional columns, transform types (percent_to_decimal, to_string), pindel sheet extraction, merge logic, real-workbook integration |
+| `test_parser.py` | 52 | 94% | All extraction types, optional columns, transform types (percent_to_decimal, to_string), blank-row handling in tabular sheets, pindel sheet extraction, merge logic, real-workbook integration |
 | `test_transformer.py` | 32 | 94% | Null sentinels, normalisations, two-pass oncogenicity mapping, date coercion (multi-date, backtick/apostrophe), ACGS criteria nulling, comment building |
 | `test_validator.py` | 20 | 99% | Structural, field, cross-sheet, and ACGS validators |
 | `test_main.py` | 27 | 94% | CLI pipeline: dry run, deployment config, all error paths, DB write path, duplicate-submission guard, skip-already-parsed, duplicate basename rejection |

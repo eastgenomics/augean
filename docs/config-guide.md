@@ -132,12 +132,13 @@ Scans `scan_column` for cells whose text matches `label`; reads the value from `
 
 - `source` — the exact column header in the Excel sheet
 - `optional: true` — if the column is absent from the sheet it is silently skipped; use this for columns that only exist in some pipeline versions
-- `row_count_ref` — optional; limits rows read to the value in a specific cell (avoids reading trailing blank rows)
+- `row_count_ref` — optional; limits rows read to the value in a specific cell
+- Blank rows are dropped automatically: a row with no value in any of the extracted columns (whitespace-only text counts as empty) is discarded and the count is logged at INFO. This covers rows below the table that Excel keeps because something is in another column. A row with a value in any extracted column is kept, so a note typed under the table still reaches validation
 - `transform` — optional per-column transform:
   - `"lowercase"` — converts string values to lower case
   - `"boolean_to_yes_no"` — maps `True/False/1/0` to `"yes"/"no"` (for Excel checkbox columns)
   - `"percent_to_decimal"` — strips a trailing `%` and divides by 100 (e.g. `"7.8%"` → `0.078`); use for AF columns in older workbooks where the generator stored VAF as a percentage string
-  - `"to_string"` — casts the column to string; use for `CHROM` to ensure consistent `TEXT` storage when a batch contains both autosomal (integer) and sex chromosome (`X`/`Y`) variants
+  - `"to_string"` — reads the column as written in the sheet and casts each value to string; use for `CHROM` to ensure consistent `TEXT` storage when a batch contains both autosomal (integer) and sex chromosome (`X`/`Y`) variants. Whole numbers stay whole (`5`, not `5.0`) and blank cells stay missing (`NULL`, not `"nan"`)
 - `generated_columns` — columns added programmatically:
   - `generation: "uuid_time"` — generates a time-based UUID string (`uid_<timestamp>`)
   - `source: "<col>"` — copies an existing column (used for `linking_id = local_id`)

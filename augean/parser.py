@@ -124,7 +124,18 @@ def extract_tabular(
 
     source_cols = [c["source"] for c in required_cols + present_optional]
 
-    df = pd.read_excel(str(filename), sheet_name=sheet_name, usecols=source_cols, nrows=nrows)
+    # Read to_string columns as raw objects. Otherwise pandas upcasts a column of
+    # whole numbers to float as soon as it contains a blank cell (CHROM 5 -> "5.0").
+    text_dtypes = {
+        c["source"]: object
+        for c in required_cols + present_optional
+        if c.get("transform") == "to_string"
+    }
+    read_kwargs = {"sheet_name": sheet_name, "usecols": source_cols, "nrows": nrows}
+    if text_dtypes:
+        read_kwargs["dtype"] = text_dtypes
+    df = pd.read_excel(str(filename), **read_kwargs)
+    df = _drop_blank_rows(df, sheet_name)
 
     rename_map = {c["source"]: c["db_column"] for c in required_cols + present_optional}
     df.rename(columns=rename_map, inplace=True)
@@ -143,7 +154,9 @@ def extract_tabular(
                 df[db_col].astype(str).str.rstrip("%").astype(float) / 100
             )
         elif transform == "to_string":
-            df[db_col] = df[db_col].astype(str)
+            # Keep blanks as missing values. astype(str) turns NaN into the text
+            # "nan" under pandas 2 (pandas 3 keeps it missing).
+            df[db_col] = df[db_col].map(lambda v: v if pd.isna(v) else str(v))
 
     pending_copies: list[tuple[str, str]] = []
     for gen_col in sheet_config.get("generated_columns", []):
@@ -276,6 +289,28 @@ def parse_workbook(workbook, config: dict, filename: Path) -> pd.DataFrame:
 # ---------------------------------------------------------------------------
 # Internal helpers
 # ---------------------------------------------------------------------------
+
+def _drop_blank_rows(df: pd.DataFrame, sheet_name: str) -> pd.DataFrame:
+    """Drop rows that have no value in any of the extracted columns.
+
+    pandas only trims trailing rows that are empty in every column of the sheet.
+    Rows below the table that are empty in the extracted columns but hold something
+    in another column (a space, a stray formula, a value in an unmapped column) are
+    read as rows of missing values, and would otherwise be inserted as variants.
+    Text that is only whitespace counts as empty.
+    """
+    if df.empty:
+        return df
+    is_empty = df.apply(
+        lambda col: col.isna() | col.map(lambda v: isinstance(v, str) and not v.strip())
+    )
+    blank = is_empty.all(axis=1)
+    n_blank = int(blank.sum())
+    if n_blank:
+        log.info("Sheet '%s': dropped %d blank row(s)", sheet_name, n_blank)
+        df = df.loc[~blank].reset_index(drop=True)
+    return df
+
 
 def _sentinel_scan(sheet, scan_column: str, sentinel_value: str, value_column: str, default=None):
     for cell in sheet[scan_column]:
