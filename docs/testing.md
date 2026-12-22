@@ -1,6 +1,6 @@
 # Test Suite Reference
 
-164 unit/integration tests across 7 modules (163 passing, 1 skipped), plus acceptance tests requiring a live database. All tests use pytest with pytest-xdist (`-n auto` in `pyproject.toml`).
+175 unit/integration tests across 7 modules (174 passing, 1 skipped), plus acceptance tests requiring a live database. All tests use pytest with pytest-xdist (`-n auto` in `pyproject.toml`).
 
 ## Running tests
 
@@ -70,7 +70,7 @@ pytest tests/test_acceptance.py -m acceptance \
 
 ---
 
-## `test_parser.py` — 44 tests
+## `test_parser.py` — 52 tests
 
 **Where to start depending on your goal:**
 - New to the codebase → `TestParseWorkbook` (integration tests against real workbooks) and the smoke tests
@@ -87,6 +87,7 @@ pytest tests/test_acceptance.py -m acceptance \
 | `TestExtractTabular` | RD Dias included sheet; lowercase transform; unique `local_id`; `linking_id` equals `local_id` |
 | `TestExtractTabularConstantFields` | Sheet-level `constant_fields` stamped on rows; multiple keys; no regression when absent |
 | `TestExtractTabularOptionalColumns` | Optional column absent → silently skipped, db_column absent from result; optional column present → extracted normally; required column absent → raises `ValueError`; `percent_to_decimal` transform strips `%` and divides by 100; `to_string` transform casts mixed int/str column to uniform string type |
+| `TestExtractTabularBlankRows` | Rows empty in every extracted column (but holding a value elsewhere, e.g. a space in an unmapped column) are dropped, at the end of the sheet or between data rows; whitespace-only text counts as empty; a row with any extracted value is kept; the drop is logged; `to_string` keeps whole numbers without `.0` and keeps blanks missing (not `"nan"`); padding the anonymised HaemOnc fixture leaves the parsed output unchanged |
 | `TestMergeDataframes` | Cross join then left join; no interpret sheet skips join |
 | `TestParseWorkbook` | **Anonymised workbooks**: RD Dias shape/columns/constant fields; HaemOnc shape/somatic `allele_origin`/`variant_category` |
 | `TestParseWorkbookPindel` | Pindel rows concatenated with included; `variant_category` values per source; absent pindel sheet skipped gracefully; top-level constants broadcast to all rows |
