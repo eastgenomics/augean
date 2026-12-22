@@ -133,7 +133,7 @@ Scans `scan_column` for cells whose text matches `label`; reads the value from `
 - `source` — the exact column header in the Excel sheet
 - `optional: true` — if the column is absent from the sheet it is silently skipped; use this for columns that only exist in some pipeline versions
 - `row_count_ref` — optional; limits rows read to the value in a specific cell
-- Blank rows are dropped automatically: a row with no value in any of the extracted columns (whitespace-only text counts as empty) is discarded and the count is logged at INFO. This covers rows below the table that Excel keeps because something is in another column. A row with a value in any extracted column is kept, so a note typed under the table still reaches validation
+- Blank rows are dropped automatically: a row with no value in any of the extracted columns is discarded and the count is logged at INFO. This covers rows below the table that Excel keeps because something is in another column. A cell counts as empty if it is blank, contains only whitespace, or holds text that pandas reads as missing (such as `NA`, `N/A`, `NaN`, `null`, `None` or `#N/A`; those values are stored as `NULL` in any case). A row with any other value in an extracted column is kept, so a note typed under the table still reaches validation
 - `transform` — optional per-column transform:
   - `"lowercase"` — converts string values to lower case
   - `"boolean_to_yes_no"` — maps `True/False/1/0` to `"yes"/"no"` (for Excel checkbox columns)

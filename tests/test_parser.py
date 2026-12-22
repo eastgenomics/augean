@@ -730,9 +730,12 @@ class TestExtractTabularBlankRows:
         padded = parse_workbook(openpyxl.load_workbook(padded_path), haemonc_config, padded_path)
 
         assert len(padded) == len(baseline)
-        cols = ["chromosome", "start", "hgvsc", "variant_category"]
-        # dtype is not compared: pandas reads POS as float when the sheet has blank
-        # rows, and the value is inserted into an integer column either way.
+        # Every column except the generated per-run IDs. dtype is not compared:
+        # pandas reads POS as float when the sheet has blank rows, and the value
+        # is inserted into an integer column either way.
+        generated = {"local_id", "linking_id"}
+        assert list(padded.columns) == list(baseline.columns)
+        cols = [c for c in baseline.columns if c not in generated]
         pd.testing.assert_frame_equal(
             padded[cols].reset_index(drop=True), baseline[cols].reset_index(drop=True),
             check_dtype=False,
